@@ -35,6 +35,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   Timer? _foregroundTimer;
   bool _scheduledRefreshRunning = false;
   bool _observingLifecycle = false;
+  int _refreshGeneration = 0;
+  String? _loadingCinemaKey;
 
   Future<void> initialize() async {
     darkMode = await store.loadDarkTheme();
@@ -69,8 +71,6 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     cinema = value;
     snapshot = null;
     selectedMovie = null;
-    error = null;
-    notifyListeners();
     await refresh();
   }
 
@@ -86,8 +86,6 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     cinema = subscription.cinema;
     snapshot = null;
     selectedMovie = null;
-    error = null;
-    notifyListeners();
     await refresh(preferredMovieId: subscription.movieId);
   }
 
@@ -97,12 +95,20 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> refresh({int? preferredMovieId}) async {
-    if (loading) return;
+    final requestedCinema = cinema;
+    if (loading &&
+        _loadingCinemaKey == requestedCinema.key &&
+        preferredMovieId == null) {
+      return;
+    }
+    final generation = ++_refreshGeneration;
+    _loadingCinemaKey = requestedCinema.key;
     loading = true;
     error = null;
     notifyListeners();
     try {
-      final next = await provider.fetchCinema(cinema);
+      final next = await provider.fetchCinema(requestedCinema);
+      if (generation != _refreshGeneration) return;
       snapshot = next;
       final preferred = preferredMovieId == null
           ? null
@@ -119,10 +125,13 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
             next.movies.firstWhere((movie) => movie.id == selectedMovie!.id);
       }
     } catch (exception) {
-      error = '$exception';
+      if (generation == _refreshGeneration) error = '$exception';
     } finally {
-      loading = false;
-      notifyListeners();
+      if (generation == _refreshGeneration) {
+        loading = false;
+        _loadingCinemaKey = null;
+        notifyListeners();
+      }
     }
   }
 

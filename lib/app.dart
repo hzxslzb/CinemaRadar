@@ -10,6 +10,7 @@ import 'domain/models.dart';
 import 'services/ticket_links.dart';
 import 'utils/session_date_format.dart';
 import 'widgets/cinema_search_dialog.dart';
+import 'widgets/movie_search_dialog.dart';
 
 bool get _isHarmonyOS => !kIsWeb && Platform.operatingSystem == 'ohos';
 bool get _isMacOS => !kIsWeb && Platform.isMacOS;
@@ -42,7 +43,7 @@ Future<void> _launchExternalLink(
   }
   if (!launched && context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('无法打开购票入口，请检查浏览器或对应 App')),
+      const SnackBar(content: Text('无法打开链接，请检查浏览器或对应 App')),
     );
   }
 }
@@ -176,6 +177,7 @@ class CinemaHomePage extends StatefulWidget {
 
 class _CinemaHomePageState extends State<CinemaHomePage> {
   final scaffoldKey = GlobalKey<ScaffoldState>();
+  final scheduleKey = GlobalKey();
   late final AppController controller;
   late final CinemaDirectoryProvider directoryProvider;
 
@@ -413,16 +415,14 @@ class _CinemaHomePageState extends State<CinemaHomePage> {
   Widget _buildContent() {
     final snapshot = controller.snapshot;
     if (snapshot == null) {
+      if (controller.error != null) return _buildUnavailableSchedule();
       return const SizedBox(
         height: 320,
         child: Center(child: CircularProgressIndicator()),
       );
     }
     if (snapshot.movies.isEmpty) {
-      return const SizedBox(
-        height: 320,
-        child: Center(child: Text('该影院目前没有可展示的排片')),
-      );
+      return _buildUnavailableSchedule();
     }
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -431,8 +431,10 @@ class _CinemaHomePageState extends State<CinemaHomePage> {
           movies: snapshot.movies,
           selected: controller.selectedMovie,
           onSelected: controller.selectMovie,
+          onSearch: () => _searchMovies(snapshot.movies),
         );
         final schedule = _SchedulePanel(
+          key: scheduleKey,
           cinema: controller.cinema,
           movie: controller.selectedMovie!,
           subscribed: controller.isSubscribed(controller.selectedMovie!),
@@ -459,6 +461,61 @@ class _CinemaHomePageState extends State<CinemaHomePage> {
         );
       },
     );
+  }
+
+  Widget _buildUnavailableSchedule() {
+    final cinema = controller.cinema;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          children: <Widget>[
+            Text(
+              controller.error == null ? '猫眼暂未提供该影院的排片' : '暂时无法加载排片',
+              style: Theme.of(context).textTheme.titleMedium,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            const Text('可在猫眼影院页查看营业公告和最新排片。', textAlign: TextAlign.center),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: () => _launchExternalLink(
+                  context, TicketLinks.maoyanCinema(cinema)),
+              icon: const Icon(Icons.open_in_new_rounded),
+              label: const Text('打开猫眼影院页'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _searchMovies(List<MovieSchedule> movies) async {
+    final cinemaKey = controller.cinema.key;
+    final movieId = await showDialog<int>(
+      context: context,
+      builder: (context) => MovieSearchDialog(movies: movies),
+    );
+    if (!mounted || movieId == null || controller.cinema.key != cinemaKey) {
+      return;
+    }
+    final currentMovies = controller.snapshot?.movies;
+    if (currentMovies == null) return;
+    final movieIndex = currentMovies.indexWhere((movie) => movie.id == movieId);
+    if (movieIndex < 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('该影片已不在当前排片列表中')),
+      );
+      return;
+    }
+    controller.selectMovie(currentMovies[movieIndex]);
+    final scheduleContext = scheduleKey.currentContext;
+    if (scheduleContext != null && scheduleContext.mounted) {
+      await Scrollable.ensureVisible(
+        scheduleContext,
+        duration: const Duration(milliseconds: 240),
+      );
+    }
   }
 
   void _showAbout(BuildContext context) {
@@ -1135,11 +1192,13 @@ class _MovieList extends StatelessWidget {
     required this.movies,
     required this.selected,
     required this.onSelected,
+    required this.onSearch,
   });
 
   final List<MovieSchedule> movies;
   final MovieSchedule? selected;
   final ValueChanged<MovieSchedule> onSelected;
+  final VoidCallback onSearch;
 
   @override
   Widget build(BuildContext context) {
@@ -1151,12 +1210,17 @@ class _MovieList extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Padding(
-            padding: const EdgeInsets.fromLTRB(18, 17, 18, 11),
+            padding: const EdgeInsets.fromLTRB(18, 4, 6, 4),
             child: Row(
               children: <Widget>[
                 Text('正在排片', style: Theme.of(context).textTheme.titleMedium),
                 const Spacer(),
                 Text('${movies.length} 部'),
+                IconButton(
+                  tooltip: '搜索影片',
+                  onPressed: onSearch,
+                  icon: const Icon(Icons.search_rounded),
+                ),
               ],
             ),
           ),
@@ -1241,6 +1305,7 @@ class _MovieList extends StatelessWidget {
 
 class _SchedulePanel extends StatefulWidget {
   const _SchedulePanel({
+    super.key,
     required this.cinema,
     required this.movie,
     required this.subscribed,

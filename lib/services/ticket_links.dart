@@ -3,6 +3,9 @@ import '../domain/models.dart';
 class TicketLinks {
   const TicketLinks._();
 
+  static Uri maoyanCinema(Cinema cinema) =>
+      Uri.https('www.maoyan.com', '/cinema/${cinema.id}');
+
   static Uri maoyanWeb({
     required Cinema cinema,
     required MovieSchedule movie,

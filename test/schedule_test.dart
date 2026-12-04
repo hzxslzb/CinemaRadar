@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:cinema_radar/app.dart';
@@ -16,6 +17,101 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  test('switching cinemas discards a delayed response from the previous cinema',
+      () async {
+    final previous = knownCinemas.first;
+    final provider = _PendingCinemaProvider();
+    final controller = AppController(provider: provider);
+    addTearDown(controller.dispose);
+
+    final firstRefresh = controller.refresh();
+    final switchRefresh = controller.switchCinema(_hangzhouMixc);
+    expect(provider.pending.keys, [previous.key, _hangzhouMixc.key]);
+    provider.pending[previous.key]!.complete(CinemaSnapshot.fromMaoyan(
+      jsonDecode(_fixture) as Map<String, dynamic>,
+    ));
+    await firstRefresh;
+    expect(controller.snapshot, isNull);
+    expect(controller.loading, isTrue);
+
+    provider.pending[_hangzhouMixc.key]!.complete(_mixcEmptySnapshot());
+    await switchRefresh;
+    expect(controller.cinema.key, _hangzhouMixc.key);
+    expect(controller.snapshot?.cinemaId, 1370);
+    expect(controller.snapshot?.movies, isEmpty);
+    expect(controller.loading, isFalse);
+    expect(controller.error, isNull);
+  });
+
+  testWidgets('shows a cinema page link when Hangzhou MixC has no showtimes',
+      (tester) async {
+    final snapshot = _mixcEmptySnapshot();
+    final controller = AppController(provider: _FakeProvider(snapshot));
+    addTearDown(controller.dispose);
+    await controller.switchCinema(_hangzhouMixc);
+    await tester.pumpWidget(CinemaRadarApp(controller: controller));
+    expect(find.text('猫眼暂未提供该影院的排片'), findsOneWidget);
+    expect(find.text('打开猫眼影院页'), findsOneWidget);
+    expect(TicketLinks.maoyanCinema(_hangzhouMixc).toString(),
+        'https://www.maoyan.com/cinema/1370');
+  });
+
+  testWidgets('fuzzy movie search opens the matching schedule without fetching',
+      (tester) async {
+    const movies = <MovieSchedule>[
+      MovieSchedule(
+        id: 101,
+        name: '神探之痕迹',
+        durationMinutes: 140,
+        description: '',
+        posterUrl: '',
+        sessions: [],
+      ),
+      MovieSchedule(
+        id: 102,
+        name: '饥饿游戏：收获日出',
+        durationMinutes: 151,
+        description: '影片搜索目标',
+        posterUrl: '',
+        sessions: [
+          Session(
+            id: 'show-102',
+            date: '2026-12-04',
+            time: '21:28',
+            language: '英语',
+            format: '2D',
+            hall: '3号厅',
+            ticketStatus: 0,
+          ),
+        ],
+      ),
+    ];
+    final controller = AppController(provider: _PendingCinemaProvider())
+      ..snapshot = CinemaSnapshot(
+        cinemaId: knownCinemas.first.id,
+        cinemaName: knownCinemas.first.name,
+        movies: movies,
+        fetchedAt: DateTime(2026, 12, 4),
+      )
+      ..selectedMovie = movies.first;
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(CinemaRadarApp(controller: controller));
+    await tester.tap(find.byTooltip('搜索影片'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '不存在的影片');
+    await tester.pump();
+    expect(find.text('当前影院没有匹配的影片'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '饥饿 日出');
+    await tester.pump();
+    final result = find.widgetWithText(ListTile, '饥饿游戏：收获日出');
+    expect(result, findsOneWidget);
+    await tester.tap(result);
+    await tester.pumpAndSettle();
+    expect(controller.selectedMovie?.id, 102);
+    expect(find.text('21:28'), findsOneWidget);
+    expect((controller.provider as _PendingCinemaProvider).pending, isEmpty);
+  });
+
   test('formats session dates with Chinese weekdays', () {
     expect(formatSessionDate('2026-08-16'), '2026年8月16日 周日');
     expect(
@@ -466,6 +562,33 @@ class _FakeProvider implements ScheduleProvider {
 
   @override
   Future<CinemaSnapshot> fetchCinema(Cinema cinema) async => snapshot;
+}
+
+const _hangzhouMixc = Cinema(
+  id: 1370,
+  name: '万象影城（杭州万象城IMAX激光店）',
+  cityId: 50,
+  cityName: '杭州',
+  district: '上城区',
+);
+
+CinemaSnapshot _mixcEmptySnapshot() =>
+    CinemaSnapshot.fromMaoyan(<String, dynamic>{
+      'code': 0,
+      'success': true,
+      'data': <String, dynamic>{
+        'cinemaId': _hangzhouMixc.id,
+        'cinemaName': _hangzhouMixc.name,
+        'movies': <dynamic>[],
+      },
+    });
+
+class _PendingCinemaProvider implements ScheduleProvider {
+  final pending = <String, Completer<CinemaSnapshot>>{};
+
+  @override
+  Future<CinemaSnapshot> fetchCinema(Cinema cinema) =>
+      pending.putIfAbsent(cinema.key, Completer<CinemaSnapshot>.new).future;
 }
 
 const _fixture = '''
