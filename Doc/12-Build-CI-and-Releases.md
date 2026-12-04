@@ -103,9 +103,9 @@ flowchart TB
 
 ### Build Android and macOS
 
-只接受手动触发，矩阵为 Android ubuntu-24.04、macOS macos-14，每项 60 分钟；一个平台失败不会立即取消另一个。
+只接受手动触发，矩阵为 Android ubuntu-24.04、macOS macos-26。每项最多运行 60 分钟。一个平台失败时，另一个继续运行。
 
-Android 使用 Temurin JDK 17；macOS 调用发布脚本。输出通过 upload-artifact 上传，缺少产物时报错。它没有自动创建 Release、上传到应用商店或使用维护者签名私钥。
+Android 使用 Temurin JDK 17。macOS 用 Xcode 26.5 调用发布脚本，以支持 10.15 部署目标。输出通过 upload-artifact 上传，缺少产物时报错。仓库维护者核验后另行发布 Release。
 
 ## 7. 已发生的 CI 问题
 

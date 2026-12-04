@@ -20,7 +20,7 @@ jobs:
           - platform: android
             os: ubuntu-24.04
           - platform: macos
-            os: macos-14
+            os: macos-26
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
@@ -41,7 +41,11 @@ jobs:
         run: flutter build apk --release --no-pub
       - name: Build macOS ZIP
         if: matrix.platform == 'macos'
-        run: ./tool/build_macos_release.sh
+        env:
+          DEVELOPER_DIR: /Applications/Xcode_26.5.app/Contents/Developer
+        run: |
+          xcodebuild -version
+          ./tool/build_macos_release.sh
       - name: Upload build artifacts
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:

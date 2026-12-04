@@ -54,6 +54,8 @@ build/app/outputs/flutter-apk/CinemaRadar-1.0.4+5.apk
 
 在 Mac 上安装完整 Xcode、Command Line Tools 和 CocoaPods。确保已完成 Xcode 首次启动与许可确认，`flutter doctor -v` 能识别工具链。
 
+本版 macOS 工作流在 `macos-26` 运行器使用 Xcode 26.5，以支持项目的 macOS 10.15 部署目标。本机构建可通过 `DEVELOPER_DIR` 选择兼容的 Xcode。Xcode 27.2 要求部署目标至少为 macOS 12。
+
 ```bash
 ./tool/build_macos_release.sh
 ```
