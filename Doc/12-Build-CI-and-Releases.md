@@ -54,7 +54,7 @@ Flutter 调用 Gradle assembleRelease。项目的 `copyCinemaRadarReleaseApk` �
 
 ```text
 build/app/outputs/flutter-apk/app-release.apk
-build/app/outputs/flutter-apk/CinemaRadar-1.0.3+4.apk
+build/app/outputs/flutter-apk/CinemaRadar-1.0.5+6.apk
 ```
 
 命名读取 Flutter 的 versionName/versionCode，来源为 `pubspec.yaml` 或构建命令显式覆盖值。保留常规文件是为了兼容 Flutter 内部工具。
@@ -76,7 +76,7 @@ build/app/outputs/flutter-apk/CinemaRadar-1.0.3+4.apk
 5. 使用 `ditto -c -k --sequesterRsrc --keepParent` 打包。
 6. 将临时压缩包移到版本化目标。
 
-输出为 `build/macos/CinemaRadar-1.0.3+4.zip`。当前验证产物包含 arm64/x86_64；以后升级构建配置仍应再次检查，不能只根据脚本名称断言架构。
+输出为 `build/macos/CinemaRadar-1.0.5+6.zip`。发布前应检查产物包含 arm64/x86_64，不能只根据脚本或文件名断言架构。
 
 本机需要完整 Xcode、CocoaPods 和已完成的首次启动/许可配置。当前应用为 ad-hoc 签名、未公证；正式外部分发需要维护者的 Apple Developer ID 与公证流程。
 
@@ -89,7 +89,7 @@ flowchart TB
     SDK --> Config["关闭 ohos 工具处理"]
     Config --> Dependencies["pub get --enforce-lockfile"]
     Dependencies --> Analyze["静态分析"]
-    Analyze --> Test["11 项测试"]
+    Analyze --> Test["运行自动化测试"]
     Manual["手动 Build 工作流"] --> Matrix["Android / macOS 并行矩阵"]
     Matrix --> Artifact["Actions 构建附件"]
     Artifact -.-> Release["维护者检查后另行发布 Release"]
@@ -119,16 +119,14 @@ Android 使用 Temurin JDK 17。macOS 用 Xcode 26.5 调用发布脚本，以支
 
 | 对象 | 示例 |
 | --- | --- |
-| 应用完整版本 | `1.0.3+4` |
-| 用户版本 | `1.0.3` |
-| Android versionCode / macOS CFBundleVersion | `4` |
-| Git tag | `v1.0.3` |
-| APK | `CinemaRadar-1.0.3+4.apk` |
-| macOS ZIP | `CinemaRadar-1.0.3+4.zip` |
-| 二合一 ZIP | `CinemaRadar-1.0.3+4-android-macos.zip` |
-| 校验清单 | `SHA256SUMS-1.0.3+4.txt` |
-
-本轮技术文档提交不重新构建应用，不递增版本，也不覆盖这几个附件。
+| 应用完整版本 | `1.0.5+6` |
+| 用户版本 | `1.0.5` |
+| Android versionCode / macOS CFBundleVersion | `6` |
+| Git tag | `v1.0.5` |
+| APK | `CinemaRadar-1.0.5+6.apk` |
+| macOS ZIP | `CinemaRadar-1.0.5+6.zip` |
+| 二合一 ZIP | `CinemaRadar-1.0.5+6-android-macos.zip` |
+| 校验清单 | `SHA256SUMS-1.0.5+6.txt` |
 
 ## 9. 发布前验证
 

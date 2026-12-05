@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'data/maoyan_provider.dart';
@@ -24,6 +25,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   Cinema cinema = knownCinemas.first;
   CinemaSnapshot? snapshot;
   MovieSchedule? selectedMovie;
+  MovieSubscription? waitingForSchedule;
   List<MovieSubscription> subscriptions = <MovieSubscription>[];
   bool loading = false;
   bool darkMode = false;
@@ -71,36 +73,36 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     cinema = value;
     snapshot = null;
     selectedMovie = null;
+    waitingForSchedule = null;
     await refresh();
   }
 
   Future<void> openSubscription(MovieSubscription subscription) async {
-    final currentMovie = snapshot?.movies
-        .where((movie) => movie.id == subscription.movieId)
-        .firstOrNull;
-    if (cinema.key == subscription.cinema.key && currentMovie != null) {
-      selectedMovie = currentMovie;
-      notifyListeners();
-      return;
+    if (cinema.key == subscription.cinema.key) {
+      final currentMovie = _scheduledMovie(snapshot, subscription.movieId);
+      if (currentMovie != null) {
+        selectMovie(currentMovie);
+        return;
+      }
+    } else {
+      cinema = subscription.cinema;
+      snapshot = null;
     }
-    cinema = subscription.cinema;
-    snapshot = null;
+    waitingForSchedule = subscription;
     selectedMovie = null;
-    await refresh(preferredMovieId: subscription.movieId);
+    notifyListeners();
+    await refresh();
   }
 
   void selectMovie(MovieSchedule movie) {
+    waitingForSchedule = null;
     selectedMovie = movie;
     notifyListeners();
   }
 
-  Future<void> refresh({int? preferredMovieId}) async {
+  Future<void> refresh() async {
     final requestedCinema = cinema;
-    if (loading &&
-        _loadingCinemaKey == requestedCinema.key &&
-        preferredMovieId == null) {
-      return;
-    }
+    if (loading && _loadingCinemaKey == requestedCinema.key) return;
     final generation = ++_refreshGeneration;
     _loadingCinemaKey = requestedCinema.key;
     loading = true;
@@ -110,13 +112,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       final next = await provider.fetchCinema(requestedCinema);
       if (generation != _refreshGeneration) return;
       snapshot = next;
-      final preferred = preferredMovieId == null
-          ? null
-          : next.movies
-              .where((movie) => movie.id == preferredMovieId)
-              .firstOrNull;
-      if (preferred != null) {
-        selectedMovie = preferred;
+      final waiting = waitingForSchedule;
+      if (waiting != null) {
+        selectedMovie = _scheduledMovie(next, waiting.movieId);
+        if (selectedMovie != null) waitingForSchedule = null;
       } else if (selectedMovie == null ||
           !next.movies.any((movie) => movie.id == selectedMovie!.id)) {
         selectedMovie = _regressionMovie(next) ?? next.movies.firstOrNull;
@@ -137,6 +136,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> refreshAndCheckSubscriptions() => _scheduledRefresh();
 
+  MovieSchedule? _scheduledMovie(CinemaSnapshot? value, int id) => value?.movies
+      .where((movie) => movie.id == id && movie.sessions.isNotEmpty)
+      .firstOrNull;
+
   MovieSchedule? _regressionMovie(CinemaSnapshot value) {
     if (cinema.id != 37534) return null;
     for (final movie in value.movies) {
@@ -145,44 +148,73 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     return null;
   }
 
-  bool isSubscribed(MovieSchedule movie) => subscriptions.any(
-        (item) => item.cinema.key == cinema.key && item.movieId == movie.id,
-      );
+  bool isSubscribed(MovieSchedule movie) => isSubscribedTo(cinema, movie.id);
+
+  bool isSubscribedTo(Cinema target, int movieId) => subscriptions
+      .any((item) => item.cinema.key == target.key && item.movieId == movieId);
+
+  Future<bool> subscribeUpcomingMovie(Cinema target, UpcomingMovie movie) {
+    final scheduled =
+        target.key == cinema.key ? _scheduledMovie(snapshot, movie.id) : null;
+    return _addSubscription(target, movie.id, movie.name, scheduled?.sessions);
+  }
 
   Future<bool> toggleSubscription(MovieSchedule movie) async {
-    final index = subscriptions.indexWhere(
-      (item) => item.cinema.key == cinema.key && item.movieId == movie.id,
-    );
-    final added = index < 0;
-    if (index >= 0) {
-      subscriptions.removeAt(index);
-    } else {
-      await NotificationService.instance.requestPermissions();
-      subscriptions.add(MovieSubscription(
-        cinema: cinema,
-        movieId: movie.id,
-        movieName: movie.name,
-        seenSessionIds: movie.sessions.map((item) => item.id).toSet(),
-        createdAt: DateTime.now(),
-        lastCheckedAt: DateTime.now(),
-      ));
+    final existing = subscriptions
+        .where(
+          (item) => item.cinema.key == cinema.key && item.movieId == movie.id,
+        )
+        .firstOrNull;
+    if (existing != null) {
+      await deleteSubscription(existing);
+      return false;
     }
+    return _addSubscription(cinema, movie.id, movie.name, movie.sessions);
+  }
+
+  Future<bool> _addSubscription(Cinema target, int movieId, String movieName,
+      List<Session>? baseline) async {
+    if (isSubscribedTo(target, movieId)) return false;
+    final now = DateTime.now();
+    subscriptions.add(MovieSubscription(
+      cinema: target,
+      movieId: movieId,
+      movieName: movieName,
+      seenSessionIds: baseline?.map((item) => item.id).toSet() ?? <String>{},
+      createdAt: now,
+      lastCheckedAt: baseline == null ? null : now,
+    ));
     await store.save(subscriptions);
-    if (added) {
-      await BackgroundAccessService.instance.enablePersistentBackground();
+    try {
+      await NotificationService.instance.requestPermissions();
+    } on PlatformException {
+      // The subscription and in-app alert do not depend on OS permissions.
+    } on MissingPluginException {
+      // Some targets do not expose notification permissions.
     }
+    await BackgroundAccessService.instance.enablePersistentBackground();
+    await _syncSubscriptionSchedule();
+    return true;
+  }
+
+  Future<void> _syncSubscriptionSchedule() async {
     await BackgroundMonitor.syncSchedule(interval: refreshInterval);
     await refreshBackgroundAccessStatus(notify: false);
     _configureTimerForLifecycle(WidgetsBinding.instance.lifecycleState);
     notifyListeners();
-    return added;
   }
 
   Future<void> deleteSubscription(MovieSubscription subscription) async {
     subscriptions.removeWhere((item) => item.key == subscription.key);
+    if (waitingForSchedule?.key == subscription.key) {
+      waitingForSchedule = null;
+      final current = snapshot;
+      selectedMovie = current == null
+          ? null
+          : _regressionMovie(current) ?? current.movies.firstOrNull;
+    }
     await store.save(subscriptions);
-    await BackgroundMonitor.syncSchedule(interval: refreshInterval);
-    notifyListeners();
+    await _syncSubscriptionSchedule();
   }
 
   Future<void> dismissNewSessionAlert() async {

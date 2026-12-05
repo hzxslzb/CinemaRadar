@@ -6,11 +6,13 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'app_controller.dart';
 import 'data/maoyan_provider.dart';
+import 'data/upcoming_movie_provider.dart';
 import 'domain/models.dart';
 import 'services/ticket_links.dart';
 import 'utils/session_date_format.dart';
 import 'widgets/cinema_search_dialog.dart';
 import 'widgets/movie_search_dialog.dart';
+import 'widgets/upcoming_movies_dialog.dart';
 
 bool get _isHarmonyOS => !kIsWeb && Platform.operatingSystem == 'ohos';
 bool get _isMacOS => !kIsWeb && Platform.isMacOS;
@@ -166,10 +168,16 @@ class _CinemaRadarAppState extends State<CinemaRadarApp> {
 }
 
 class CinemaHomePage extends StatefulWidget {
-  const CinemaHomePage({super.key, this.controller, this.directoryProvider});
+  const CinemaHomePage({
+    super.key,
+    this.controller,
+    this.directoryProvider,
+    this.upcomingMovieProvider,
+  });
 
   final AppController? controller;
   final CinemaDirectoryProvider? directoryProvider;
+  final UpcomingMovieProvider? upcomingMovieProvider;
 
   @override
   State<CinemaHomePage> createState() => _CinemaHomePageState();
@@ -180,6 +188,7 @@ class _CinemaHomePageState extends State<CinemaHomePage> {
   final scheduleKey = GlobalKey();
   late final AppController controller;
   late final CinemaDirectoryProvider directoryProvider;
+  late final UpcomingMovieProvider upcomingMovieProvider;
 
   @override
   void initState() {
@@ -187,6 +196,8 @@ class _CinemaHomePageState extends State<CinemaHomePage> {
     controller = widget.controller ?? (AppController()..initialize());
     directoryProvider =
         widget.directoryProvider ?? MaoyanCinemaDirectoryProvider();
+    upcomingMovieProvider =
+        widget.upcomingMovieProvider ?? MaoyanUpcomingMovieProvider();
   }
 
   @override
@@ -414,14 +425,24 @@ class _CinemaHomePageState extends State<CinemaHomePage> {
 
   Widget _buildContent() {
     final snapshot = controller.snapshot;
-    if (snapshot == null) {
-      if (controller.error != null) return _buildUnavailableSchedule();
-      return const SizedBox(
-        height: 320,
-        child: Center(child: CircularProgressIndicator()),
-      );
-    }
-    if (snapshot.movies.isEmpty) {
+    final waiting = controller.waitingForSchedule;
+    if (snapshot == null || snapshot.movies.isEmpty) {
+      if (waiting != null) {
+        return _buildWaitingSchedule(waiting, showEntry: true);
+      }
+      if (snapshot == null && controller.loading) {
+        return Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            children: <Widget>[
+              Align(alignment: Alignment.centerRight, child: _upcomingButton()),
+              const SizedBox(
+                  height: 220,
+                  child: Center(child: CircularProgressIndicator())),
+            ],
+          ),
+        );
+      }
       return _buildUnavailableSchedule();
     }
     return LayoutBuilder(
@@ -432,15 +453,19 @@ class _CinemaHomePageState extends State<CinemaHomePage> {
           selected: controller.selectedMovie,
           onSelected: controller.selectMovie,
           onSearch: () => _searchMovies(snapshot.movies),
+          upcomingButton: _upcomingButton(),
         );
-        final schedule = _SchedulePanel(
-          key: scheduleKey,
-          cinema: controller.cinema,
-          movie: controller.selectedMovie!,
-          subscribed: controller.isSubscribed(controller.selectedMovie!),
-          refreshInterval: controller.refreshInterval,
-          onSubscriptionChanged: _toggleSelectedMovieSubscription,
-        );
+        final movie = controller.selectedMovie ?? snapshot.movies.first;
+        final schedule = waiting == null
+            ? _SchedulePanel(
+                key: scheduleKey,
+                cinema: controller.cinema,
+                movie: movie,
+                subscribed: controller.isSubscribed(movie),
+                refreshInterval: controller.refreshInterval,
+                onSubscriptionChanged: _toggleSelectedMovieSubscription,
+              )
+            : _buildWaitingSchedule(waiting);
         if (wide) {
           return Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -463,6 +488,41 @@ class _CinemaHomePageState extends State<CinemaHomePage> {
     );
   }
 
+  Widget _upcomingButton() => TextButton(
+        onPressed: _browseUpcomingMovies,
+        child: const Text('即将上映'),
+      );
+
+  Widget _buildWaitingSchedule(MovieSubscription subscription,
+      {bool showEntry = false}) {
+    return Card(
+      key: scheduleKey,
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Text(subscription.movieName,
+                style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 8),
+            const Text('等待该影院发布排片'),
+            const SizedBox(height: 4),
+            const Text('已订阅。检测到新场次（含预售）时会提醒你。'),
+            if (controller.loading || controller.error != null) ...<Widget>[
+              const SizedBox(height: 8),
+              if (controller.loading)
+                const LinearProgressIndicator()
+              else
+                const Text('暂时无法刷新，订阅仍然保留。'),
+            ],
+            if (showEntry)
+              Align(alignment: Alignment.centerRight, child: _upcomingButton()),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildUnavailableSchedule() {
     final cinema = controller.cinema;
     return Card(
@@ -478,16 +538,47 @@ class _CinemaHomePageState extends State<CinemaHomePage> {
             const SizedBox(height: 8),
             const Text('可在猫眼影院页查看营业公告和最新排片。', textAlign: TextAlign.center),
             const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: () => _launchExternalLink(
-                  context, TicketLinks.maoyanCinema(cinema)),
-              icon: const Icon(Icons.open_in_new_rounded),
-              label: const Text('打开猫眼影院页'),
+            Wrap(
+              spacing: 8,
+              alignment: WrapAlignment.center,
+              children: <Widget>[
+                OutlinedButton.icon(
+                  onPressed: () => _launchExternalLink(
+                      context, TicketLinks.maoyanCinema(cinema)),
+                  icon: const Icon(Icons.open_in_new_rounded),
+                  label: const Text('打开猫眼影院页'),
+                ),
+                _upcomingButton(),
+              ],
             ),
           ],
         ),
       ),
     );
+  }
+
+  Future<void> _browseUpcomingMovies() async {
+    final cinema = controller.cinema;
+    final movie = await showDialog<UpcomingMovie>(
+      context: context,
+      builder: (context) => UpcomingMoviesDialog(
+        cinema: cinema,
+        provider: upcomingMovieProvider,
+        subscribedIds: controller.subscriptions
+            .where((item) => item.cinema.key == cinema.key)
+            .map((item) => item.movieId)
+            .toSet(),
+      ),
+    );
+    if (!mounted || movie == null) return;
+    final added = await controller.subscribeUpcomingMovie(cinema, movie);
+    if (!mounted || !added) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('已订阅 ${cinema.name} 的《${movie.name}》')),
+    );
+    if (controller.backgroundAccessStatus.needsAttention) {
+      await _showBackgroundAccessDialog();
+    }
   }
 
   Future<void> _searchMovies(List<MovieSchedule> movies) async {
@@ -1193,12 +1284,14 @@ class _MovieList extends StatelessWidget {
     required this.selected,
     required this.onSelected,
     required this.onSearch,
+    required this.upcomingButton,
   });
 
   final List<MovieSchedule> movies;
   final MovieSchedule? selected;
   final ValueChanged<MovieSchedule> onSelected;
   final VoidCallback onSearch;
+  final Widget upcomingButton;
 
   @override
   Widget build(BuildContext context) {
@@ -1213,9 +1306,13 @@ class _MovieList extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(18, 4, 6, 4),
             child: Row(
               children: <Widget>[
-                Text('正在排片', style: Theme.of(context).textTheme.titleMedium),
-                const Spacer(),
-                Text('${movies.length} 部'),
+                Expanded(
+                  child: Text('正在排片',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleMedium),
+                ),
+                upcomingButton,
                 IconButton(
                   tooltip: '搜索影片',
                   onPressed: onSearch,

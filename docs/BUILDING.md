@@ -2,7 +2,7 @@
 
 本页是快速构建指南；工具链设计、脚本行为、CI 故障与发布流程详见 [Doc/ 构建、CI 与发布](../Doc/12-Build-CI-and-Releases.md)。
 
-当前发布版本为 `1.0.4+5`，发布范围为 Android 和 macOS。源码中的 HarmonyOS 目录保留，未在本版本重新构建验证。
+当前发布版本为 `1.0.5+6`，发布范围为 Android 和 macOS。源码中的 HarmonyOS 目录保留，未在本版本重新构建验证。
 
 ## Flutter SDK 与依赖
 
@@ -43,7 +43,7 @@ flutter build apk --release --no-pub
 
 ```text
 build/app/outputs/flutter-apk/app-release.apk
-build/app/outputs/flutter-apk/CinemaRadar-1.0.4+5.apk
+build/app/outputs/flutter-apk/CinemaRadar-1.0.5+6.apk
 ```
 
 品牌化文件名自动读取 `pubspec.yaml`。当前最低 Android API 为 24，compile/target SDK 为 36。
@@ -64,18 +64,16 @@ build/app/outputs/flutter-apk/CinemaRadar-1.0.4+5.apk
 
 ```text
 build/macos/Build/Products/Release/CinemaRadar.app
-build/macos/CinemaRadar-1.0.4+5.zip
+build/macos/CinemaRadar-1.0.5+6.zip
 ```
 
 应用最低系统版本为 macOS 10.15；登录项管理使用 macOS 13 起提供的系统接口。现有包采用 ad-hoc 签名，没有 Apple 公证。面向正式外部分发时，在自己的 Apple Developer 账号中配置 Developer ID 签名与公证。
 
 ## 版本与发布
 
-`pubspec.yaml` 的 `version: 1.0.4+5` 中，`1.0.4` 对应用户版本，`5` 对应 Android versionCode / macOS CFBundleVersion。文件名保留二者，Git 标签使用 `v1.0.4`。
+`pubspec.yaml` 的 `version: 1.0.5+6` 中，`1.0.5` 对应用户版本，`6` 对应 Android versionCode / macOS CFBundleVersion。文件名保留二者，Git 标签使用 `v1.0.5`。
 
 更新版本后构建两个平台，更新 `CHANGELOG.md`，对最终 APK、macOS ZIP 及二合一压缩包运行 `shasum -a 256`，并将校验清单与二进制作为 Release 附件上传。GitHub 自动提供与标签一致的源码 ZIP / tar.gz，不需要把编译产物提交到 Git。
-
-首次公开发布复用此前已验证的 `1.0.3+4` 二进制；本次上传仓库没有另行更改应用版本或编译安装包。
 
 ## GitHub Actions
 
@@ -85,7 +83,7 @@ build/macos/CinemaRadar-1.0.4+5.zip
 
 ## HarmonyOS 源码
 
-`ohos/`、相关插件依赖和构建脚本随仓库保留。需要 DevEco Studio、对应 HarmonyOS SDK 和独立的本机签名，历史目标 SDK 为 API 24。平台配置仍保留上次鸿蒙发布的版本信息，未验证本次 `1.0.4+5` 的鸿蒙构建。
+`ohos/`、相关插件依赖和构建脚本随仓库保留。需要 DevEco Studio、对应 HarmonyOS SDK 和独立的本机签名，历史目标 SDK 为 API 24。平台配置仍保留上次鸿蒙发布的版本信息，未验证本次 `1.0.5+6` 的鸿蒙构建。
 
 首次由 DevEco 生成签名后，可运行：
 

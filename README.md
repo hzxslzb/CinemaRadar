@@ -16,15 +16,15 @@
 
 ## 下载安装
 
-当前版本 **1.0.4（构建 5）**，提供 Android 和 macOS。
+当前版本 **1.0.5（构建 6）**，提供 Android 和 macOS。
 
 | 平台 | 下载 | 运行要求 |
 | --- | --- | --- |
-| Android | [CinemaRadar-1.0.4+5.apk](https://github.com/hzxslzb/CinemaRadar/releases/download/v1.0.4/CinemaRadar-1.0.4%2B5.apk) | Android 7.0 / API 24 及以上 |
-| macOS | [CinemaRadar-1.0.4+5.zip](https://github.com/hzxslzb/CinemaRadar/releases/download/v1.0.4/CinemaRadar-1.0.4%2B5.zip) | macOS 10.15 及以上，Apple Silicon / Intel 双架构 |
-| 两端合集 | [CinemaRadar-1.0.4+5-android-macos.zip](https://github.com/hzxslzb/CinemaRadar/releases/download/v1.0.4/CinemaRadar-1.0.4%2B5-android-macos.zip) | 包含上述 APK 和 macOS ZIP |
+| Android | [CinemaRadar-1.0.5+6.apk](https://github.com/hzxslzb/CinemaRadar/releases/download/v1.0.5/CinemaRadar-1.0.5%2B6.apk) | Android 7.0 / API 24 及以上 |
+| macOS | [CinemaRadar-1.0.5+6.zip](https://github.com/hzxslzb/CinemaRadar/releases/download/v1.0.5/CinemaRadar-1.0.5%2B6.zip) | macOS 10.15 及以上，Apple Silicon / Intel 双架构 |
+| 两端合集 | [CinemaRadar-1.0.5+6-android-macos.zip](https://github.com/hzxslzb/CinemaRadar/releases/download/v1.0.5/CinemaRadar-1.0.5%2B6-android-macos.zip) | 包含上述 APK 和 macOS ZIP |
 
-完整附件及校验清单见 [Release 页面](https://github.com/hzxslzb/CinemaRadar/releases/tag/v1.0.4)。
+完整附件及校验清单见 [Release 页面](https://github.com/hzxslzb/CinemaRadar/releases/tag/v1.0.5)。
 
 - Android：下载 APK，允许安装当前下载来源的应用后安装；首次订阅时允许通知。
 - macOS：解压 ZIP，将 `CinemaRadar.app` 放入“应用程序”后打开。此包为 ad-hoc 签名、未经 Apple 公证；若系统阻止，可在确认下载来源后通过“系统设置 → 隐私与安全性”查看允许打开选项。登录项功能需 macOS 13 及以上。
@@ -35,6 +35,7 @@
 - **按需查询影院**：城市 → 行政区 → 影院关键词模糊搜索；选中影院后才查询排片，输入关键词不会持续发起网络请求。
 - **排片浏览**：按时间升序/降序排列，筛选普通厅、IMAX、Dolby 及其他特效厅。
 - **片名搜索**：点“正在排片”右侧的放大镜，输入部分片名并点选结果，即可跳到该片的场次。搜索使用本机已加载的排片。
+- **提前订阅**：在影院页点“即将上映”，浏览当前城市的待映片单或按片名搜索。选定影片后，当前影院首次出现排片（含预售）就会提醒。
 - **精准订阅**：订阅某家影院的某部电影，仅对新增场次提醒；侧边栏可删除订阅或直接返回对应排片。
 - **双重提醒**：系统通知和应用顶部消息同步显示日期、周几；顶部消息可展开/收起，展开后上下滚动查看时间、语言、版本、影厅及购票状态。关闭只隐藏本批，下一批仍会出现。
 - **快速购票入口**：指定场次跳转猫眼网页选座，另有猫眼 App、淘票票 App/支付宝和网页入口。
@@ -54,7 +55,7 @@
 ## 三步开始
 
 1. 点击“切换影院”，选择城市、行政区，输入关键词并选中影院。
-2. 选择目标影片，浏览或筛选场次，点击“订阅新场次”。
+2. 已排片的影片可点“订阅新场次”；未排片的影片可从“即将上映”提前订阅。
 3. 允许通知，并按侧边栏“后台设置”提示完成系统设置；发现新增场次后从通知或顶部提醒进入排片与购票页面。
 
 订阅和偏好只保存在当前设备，不在设备之间同步。

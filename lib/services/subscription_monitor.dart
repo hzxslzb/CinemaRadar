@@ -48,9 +48,7 @@ class SubscriptionMonitor {
     }
 
     final notices = <NewSessionNotice>[];
-    final updated = <String, MovieSubscription>{
-      for (final item in subscriptions) item.key: item,
-    };
+    final updated = <String, MovieSubscription>{};
     for (final group in byCinema.values) {
       final snapshot = prefetched[group.first.cinema.key] ??
           await provider.fetchCinema(group.first.cinema);
@@ -82,7 +80,18 @@ class SubscriptionMonitor {
         );
       }
     }
-    await store.save(updated.values.toList());
+    // A directory subscription can be added while a check awaits the network.
+    // Update baselines only for subscriptions that still match this check.
+    final latest = await store.load();
+    await store.save(latest.map((item) {
+      final checked = updated[item.key];
+      if (checked == null || checked.createdAt != item.createdAt) return item;
+      final lastChecked = item.lastCheckedAt;
+      if (lastChecked != null && lastChecked.isAfter(checked.lastCheckedAt!)) {
+        return item;
+      }
+      return checked;
+    }).toList());
     final now = DateTime.now();
     final alert = notices.isEmpty
         ? null

@@ -253,6 +253,18 @@ class Session {
       );
 }
 
+class UpcomingMovie {
+  const UpcomingMovie({
+    required this.id,
+    required this.name,
+    this.releaseDate = '',
+  });
+
+  final int id;
+  final String name;
+  final String releaseDate;
+}
+
 class MovieSchedule {
   const MovieSchedule({
     required this.id,
